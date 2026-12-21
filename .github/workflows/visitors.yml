@@ -1,0 +1,84 @@
+name: Visitors
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/visitors.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: visitors
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read statistics
+        env:
+          TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          SITE: https://corepilot.goatcounter.com
+        run: |
+          mkdir out
+          cat > stats.mjs <<'EOF'
+          import { writeFileSync } from "node:fs";
+
+          const { TOKEN, SITE } = process.env;
+          if (!TOKEN) {
+            console.error("The secret GOATCOUNTER_TOKEN is missing. Add it in Settings > Secrets and variables > Actions.");
+            process.exit(1);
+          }
+
+          const HOUR = 3600000, DAY = 24 * HOUR, PKT = 5 * HOUR;
+          const now = Date.now();
+          const iso = (t) => new Date(Math.floor(t / HOUR) * HOUR).toISOString().replace(".000", "");
+          const end = iso(now + HOUR);
+          const first = "2026-12-01T00:00:00Z";
+          const midnight = Math.floor((now + PKT) / DAY) * DAY - PKT;
+
+          async function api(page, params) {
+            const url = SITE + "/api/v0/stats/" + page + "?" + new URLSearchParams({ end, ...params });
+            const res = await fetch(url, { headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" } });
+            if (!res.ok) throw new Error(page + ": HTTP " + res.status + " " + (await res.text()).slice(0, 200));
+            await new Promise((r) => setTimeout(r, 400));
+            return res.json();
+          }
+
+          const home = { path_by_name: "true", include_paths: "/" };
+          const total = async (start) => (await api("total", { start, ...home })).total || 0;
+          const list = async (page, limit) => ((await api(page, { start: first, limit, ...home })).stats || [])
+            .filter((s) => s.count > 0)
+            .map((s) => ({ name: s.name || "Unknown", count: s.count }));
+
+          const data = {
+            updated: new Date(now).toISOString(),
+            today: await total(iso(midnight)),
+            week: await total(iso(now - 7 * DAY)),
+            month: await total(iso(now - 30 * DAY)),
+            total: await total(first),
+            countries: await list("locations", 10),
+            browsers: await list("browsers", 8),
+            projects: ((await api("hits", { start: first, limit: 100 })).hits || [])
+              .filter((h) => h.event && h.path.startsWith("project-") && h.count > 0)
+              .map((h) => ({ id: h.path.slice(8), count: h.count }))
+          };
+          writeFileSync(process.argv[2], JSON.stringify(data));
+          console.log(JSON.stringify(data, null, 2));
+          EOF
+          node stats.mjs out/visitors.json
+
+      - name: Publish
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b visitor-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add visitors.json
+          git commit -qm "Update visitor numbers"
+          git push -qf "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" visitor-data
