@@ -37,17 +37,25 @@
   var section = document.getElementById("visitors");
   if (!section || cfg.showCount === false) return;
 
+  function countFallback(url) {
+    return fetch("https://img.shields.io/badge/dynamic/json.json?label=count&query=%24.count&url=" + encodeURIComponent(url), window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return { count: /^[\d\s,.]+$/.test(d.message) ? d.message : "0" }; });
+  }
   function count(name, start) {
-    return fetch(base + "/counter/" + encodeURIComponent(name) + ".json" + (start ? "?start=" + start : ""))
-      .then(function (r) { return r.ok ? r.json() : { count: "0" }; })
-      .then(function (d) { return String(d.count || "0"); });
+    var url = base + "/counter/" + encodeURIComponent(name) + ".json" + (start ? "?start=" + start : "");
+    return fetch(url)
+      .then(function (r) { return r.ok ? r.json() : { count: "0" }; }, function () { return countFallback(url); })
+      .then(function (d) { return String(d.count || "0"); })
+      .catch(function () { return null; });
   }
   function countsThisVisit() { try { return localStorage.getItem("skipgc") !== "t"; } catch (e) { return true; } }
-  function toNumber(text) { return parseInt(text.replace(/\D/g, ""), 10) || 0; }
+  function toNumber(text) { return parseInt(String(text).replace(/\D/g, ""), 10) || 0; }
 
   function loadTotals() {
     var today = new Date().toISOString().slice(0, 10);
     return Promise.all([count(path, today), count(path, "week"), count(path, "month"), count(path, "2026-12-01")]).then(function (v) {
+      if (v.every(function (x) { return x === null; })) return false;
       var least = countsThisVisit() ? 1 : 0;
       ["today", "week", "month", "total"].forEach(function (k, i) {
         least = Math.max(least, toNumber(v[i]));
