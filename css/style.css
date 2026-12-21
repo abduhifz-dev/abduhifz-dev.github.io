@@ -281,14 +281,11 @@ mark { background: var(--accent-soft); color: var(--accent-text); border-radius:
 .visits-grid div { padding: clamp(16px, 2vw, 26px); border-radius: var(--radius); background: var(--bg); border: 1px solid var(--line); }
 .visits-grid dt { font-size: 14px; color: var(--muted); }
 .visits-grid dd { margin-top: 6px; font-size: clamp(28px, 1.8vw + 16px, 46px); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.visits-projects { display: grid; gap: 10px; margin-top: 14px; }
-.visits-projects li { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr) 56px; gap: 16px; align-items: center; font-size: 15.5px; }
-.visits-projects i { height: 8px; border-radius: 4px; background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--w) 100% no-repeat, var(--bg-3); }
-.visits-projects b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-.visits-more { margin-top: 32px; }
-.visits-more[hidden] { display: none; }
-.visits-details { margin-top: 16px; }
-.visits-details iframe { display: block; width: 100%; height: 760px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.visits-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 clamp(28px, 4vw, 72px); }
+.visits-list { display: grid; gap: 14px; margin-top: 14px; }
+.visits-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 15.5px; }
+.visits-list b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.visits-list i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--w) 100% no-repeat, var(--bg-3); }
 
 dialog { padding: 0; border: 0; color: var(--text); background: transparent; max-width: none; max-height: none; }
 dialog::backdrop { background: rgba(5, 6, 8, .6); }
@@ -380,8 +377,6 @@ html.show-intro { overflow: hidden; }
 }
 @media (max-width: 640px) {
   .visits-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .visits-projects li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
-  .visits-projects i { grid-column: 1 / -1; grid-row: 2; }
   .tools { grid-template-columns: 1fr; }
   .index-head { display: none; }
   .row-btn { grid-template-columns: minmax(0, 1fr) 16px; gap: 12px; padding: 16px 4px; }

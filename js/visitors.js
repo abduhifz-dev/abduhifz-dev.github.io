@@ -37,8 +37,59 @@
   var section = document.getElementById("visitors");
   if (!section || cfg.showCount === false) return;
 
+  var projects = (data.projects || []).filter(function (p) { return !p.hidden; });
+
+  function timeout() { return window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}; }
+  function toNumber(value) { return parseInt(String(value).replace(/\D/g, ""), 10) || 0; }
+  function format(n) { return n.toLocaleString("en-US"); }
+  function countsThisVisit() { try { return localStorage.getItem("skipgc") !== "t"; } catch (e) { return true; } }
+
+  function showTotals(values) {
+    var least = countsThisVisit() ? 1 : 0;
+    ["today", "week", "month", "total"].forEach(function (k) {
+      least = Math.max(least, toNumber(values[k]));
+      section.querySelector('[data-visits="' + k + '"]').textContent = format(least);
+    });
+    section.hidden = !least;
+  }
+
+  function showList(kind, rows, max) {
+    rows = rows.filter(function (r) { return r.count > 0; }).sort(function (a, b) { return b.count - a.count; }).slice(0, max);
+    if (!rows.length) return;
+    var box = section.querySelector('[data-list="' + kind + '"]'), ul = box.querySelector("ul");
+    ul.textContent = "";
+    rows.forEach(function (r) {
+      var li = document.createElement("li"), name = document.createElement("span"), num = document.createElement("b"), bar = document.createElement("i");
+      name.textContent = r.name;
+      num.textContent = format(r.count);
+      bar.style.setProperty("--w", Math.max(2, r.count / rows[0].count * 100) + "%");
+      li.append(name, num, bar);
+      ul.appendChild(li);
+    });
+    box.hidden = false;
+  }
+
+  function showProjects(counts) {
+    showList("projects", projects.map(function (p) { return { name: p.title.split(":")[0], count: counts[p.id] || 0 }; }), 8);
+  }
+
+  function fromFile() {
+    if (!cfg.data) return Promise.reject(new Error("no data file"));
+    return fetch(cfg.data, timeout()).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      var counts = {};
+      (d.projects || []).forEach(function (p) { counts[p.id] = toNumber(p.count); });
+      showTotals(d);
+      showList("countries", d.countries || [], 8);
+      showList("browsers", d.browsers || [], 8);
+      showProjects(counts);
+    });
+  }
+
   function countFallback(url) {
-    return fetch("https://img.shields.io/badge/dynamic/json.json?label=count&query=%24.count&url=" + encodeURIComponent(url), window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {})
+    return fetch("https://img.shields.io/badge/dynamic/json.json?label=count&query=%24.count&url=" + encodeURIComponent(url), timeout())
       .then(function (r) { return r.json(); })
       .then(function (d) { return { count: /^[\d\s,.]+$/.test(d.message) ? d.message : "0" }; });
   }
@@ -46,67 +97,22 @@
     var url = base + "/counter/" + encodeURIComponent(name) + ".json" + (start ? "?start=" + start : "");
     return fetch(url)
       .then(function (r) { return r.ok ? r.json() : { count: "0" }; }, function () { return countFallback(url); })
-      .then(function (d) { return String(d.count || "0"); })
+      .then(function (d) { return toNumber(d.count); })
       .catch(function () { return null; });
   }
-  function countsThisVisit() { try { return localStorage.getItem("skipgc") !== "t"; } catch (e) { return true; } }
-  function toNumber(text) { return parseInt(String(text).replace(/\D/g, ""), 10) || 0; }
-
-  function loadTotals() {
+  function fromCounter() {
     var today = new Date().toISOString().slice(0, 10);
     return Promise.all([count(path, today), count(path, "week"), count(path, "month"), count(path, "2026-12-01")]).then(function (v) {
-      if (v.every(function (x) { return x === null; })) return false;
-      var least = countsThisVisit() ? 1 : 0;
-      ["today", "week", "month", "total"].forEach(function (k, i) {
-        least = Math.max(least, toNumber(v[i]));
-        section.querySelector('[data-visits="' + k + '"]').textContent = least.toLocaleString("en-US");
+      if (v.every(function (x) { return x === null; })) return;
+      showTotals({ today: v[0], week: v[1], month: v[2], total: v[3] });
+      var built = projects.filter(function (p) { return p.status !== "offer"; });
+      return Promise.all(built.map(function (p) { return count("project-" + p.id); })).then(function (c) {
+        var counts = {};
+        built.forEach(function (p, i) { counts[p.id] = c[i]; });
+        showProjects(counts);
       });
-      if (!least) return false;
-      section.hidden = false;
-      return true;
     });
   }
 
-  function loadProjects() {
-    var list = (data.projects || []).filter(function (p) { return !p.hidden && p.status !== "offer"; });
-    return Promise.all(list.map(function (p) {
-      return count("project-" + p.id).then(function (c) { return { title: p.title, text: c, n: toNumber(c) }; });
-    })).then(function (rows) {
-      rows = rows.filter(function (r) { return r.n > 0; }).sort(function (a, b) { return b.n - a.n; });
-      if (!rows.length) return;
-      var ul = document.getElementById("visits-projects");
-      rows.forEach(function (r) {
-        var li = document.createElement("li"), name = document.createElement("span"), bar = document.createElement("i"), num = document.createElement("b");
-        name.textContent = r.title;
-        num.textContent = r.text;
-        bar.style.setProperty("--w", Math.max(2, r.n / rows[0].n * 100) + "%");
-        li.append(name, bar, num);
-        ul.appendChild(li);
-      });
-      document.getElementById("visits-projects-box").hidden = false;
-    });
-  }
-
-  function setupDetails() {
-    if (!cfg.details) return;
-    var btn = document.getElementById("visits-details-btn"), box = document.getElementById("visits-details");
-    btn.hidden = false;
-    btn.addEventListener("click", function () {
-      if (!box.firstChild) {
-        var frame = document.createElement("iframe");
-        frame.src = base + "/?hideui=1";
-        frame.title = "Visitor statistics: countries, browsers and referring sites";
-        box.appendChild(frame);
-      }
-      box.hidden = !box.hidden;
-      btn.setAttribute("aria-expanded", String(!box.hidden));
-      btn.textContent = box.hidden ? "Show countries and browsers" : "Hide countries and browsers";
-    });
-  }
-
-  loadTotals().then(function (any) {
-    if (!any) return;
-    setupDetails();
-    return loadProjects();
-  }).catch(function () {});
+  fromFile().catch(fromCounter).catch(function () {});
 })();

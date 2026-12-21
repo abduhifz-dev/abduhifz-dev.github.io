@@ -7,7 +7,11 @@ window.PORTFOLIO = {
     location: "Islamabad, Pakistan",
     timezone: "Asia/Karachi",
     music: { file: "assets/music/nasheed-vocals-only.mp3", volume: 0.7, autoStart: true },
-    visitors: { goatcounter: "corepilot", showCount: true, details: false }
+    visitors: {
+      goatcounter: "corepilot",
+      showCount: true,
+      data: "https://raw.githubusercontent.com/abduhifz-dev/abduhifz-dev.github.io/visitor-data/visitors.json"
+    }
   },
 
   domains: {

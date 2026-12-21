@@ -329,12 +329,20 @@
           <div><dt>Last 30 days</dt><dd data-visits="month">0</dd></div>
           <div><dt>Total</dt><dd data-visits="total">0</dd></div>
         </dl>
-        <div id="visits-projects-box" hidden>
-          <h3 class="sub-title">Most viewed projects</h3>
-          <ul class="visits-projects" id="visits-projects"></ul>
+        <div class="visits-lists">
+          <div data-list="countries" hidden>
+            <h3 class="sub-title">Countries</h3>
+            <ul class="visits-list"></ul>
+          </div>
+          <div data-list="browsers" hidden>
+            <h3 class="sub-title">Browsers</h3>
+            <ul class="visits-list"></ul>
+          </div>
+          <div data-list="projects" hidden>
+            <h3 class="sub-title">Projects</h3>
+            <ul class="visits-list"></ul>
+          </div>
         </div>
-        <button class="btn btn-ghost btn-sm visits-more" type="button" id="visits-details-btn" aria-expanded="false" aria-controls="visits-details" hidden>Show countries and browsers</button>
-        <div class="visits-details" id="visits-details" hidden></div>
       </div>
     </section>
   </main>
