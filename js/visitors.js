@@ -42,15 +42,18 @@
       .then(function (r) { return r.ok ? r.json() : { count: "0" }; })
       .then(function (d) { return String(d.count || "0"); });
   }
+  function countsThisVisit() { try { return localStorage.getItem("skipgc") !== "t"; } catch (e) { return true; } }
   function toNumber(text) { return parseInt(text.replace(/\D/g, ""), 10) || 0; }
 
   function loadTotals() {
     var today = new Date().toISOString().slice(0, 10);
-    return Promise.all([count(path, today), count(path, "week"), count(path, "month"), count(path)]).then(function (v) {
-      if (!toNumber(v[3])) return false;
+    return Promise.all([count(path, today), count(path, "week"), count(path, "month"), count(path, "2026-12-01")]).then(function (v) {
+      var least = countsThisVisit() ? 1 : 0;
       ["today", "week", "month", "total"].forEach(function (k, i) {
-        section.querySelector('[data-visits="' + k + '"]').textContent = v[i];
+        least = Math.max(least, toNumber(v[i]));
+        section.querySelector('[data-visits="' + k + '"]').textContent = least.toLocaleString("en-US");
       });
+      if (!least) return false;
       section.hidden = false;
       return true;
     });
