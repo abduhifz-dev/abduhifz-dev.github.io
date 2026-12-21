@@ -7,8 +7,8 @@
   var byId = {};
   P.forEach(function (p, i) { p._i = i; byId[p.id] = p; });
   var LIST = P.filter(function (p) { return !p.hidden; });
-  var REAL = LIST.filter(function (p) { return p.status !== "planned"; });
-  var PLANNED = LIST.filter(function (p) { return p.status === "planned"; });
+  var REAL = LIST.filter(function (p) { return p.status !== "offer"; });
+  var OFFERS = LIST.filter(function (p) { return p.status === "offer"; });
 
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -200,6 +200,7 @@
     else if (ctx !== "keep") navList = LIST;
     if (navList.indexOf(p) === -1) navList = LIST;
     current = p;
+    if (window.portfolioTrack) window.portfolioTrack(p.id, p.title);
 
     $("#pm-meta").innerHTML = '<span class="chip">' + esc(domainLabel(p.domain)) + "</span>" + statusHTML(p);
     var html = '<h2 class="pm-title" id="pm-title">' + esc(p.title) + "</h2>" +
@@ -214,15 +215,15 @@
         return "<div><b>" + esc(m[0]) + "</b><span>" + esc(m[1]) + "</span></div>";
       }).join("") + "</div>";
     }
-    html += '<section class="pm-section"><h3>' + (p.status === "planned" ? "The plan" : "Overview") + '</h3><p class="pm-summary">' + esc(p.summary) + "</p></section>";
+    html += '<section class="pm-section"><h3>' + (p.status === "offer" ? "What it will do" : "Overview") + '</h3><p class="pm-summary">' + esc(p.summary) + "</p></section>";
     if (p.highlights && p.highlights.length) {
       html += '<section class="pm-section"><h3>Highlights</h3><ul class="pm-list">' +
         p.highlights.map(function (h) { return "<li>" + esc(h) + "</li>"; }).join("") + "</ul></section>";
     }
-    html += '<section class="pm-section pm-cols"><div><h3>' + (p.status === "planned" ? "Planned stack" : "Built with") + '</h3>' + tagsHTML(p.stack) + "</div>" +
+    html += '<section class="pm-section pm-cols"><div><h3>' + (p.status === "offer" ? "Suggested stack" : "Built with") + '</h3>' + tagsHTML(p.stack) + "</div>" +
       (p.platforms ? "<div><h3>Platforms</h3>" + tagsHTML(p.platforms) + "</div>" : "") + "</section>";
-    html += p.status === "planned"
-      ? '<p class="pm-note">This project is on my roadmap and not built yet. If you need something like it, <a href="#contact" data-close>contact me</a>.</p>'
+    html += p.status === "offer"
+      ? '<p class="pm-note">This is not built yet. I can build it for you, adapted to your needs: <a href="#contact" data-close>contact me</a>.</p>'
       : p.link
       ? '<p class="pm-note"><a href="' + esc(p.link.href) + '" target="_blank" rel="noopener">' + esc(p.link.label) + "</a></p>"
       : '<p class="pm-note">The code is in a private repository. I can show a demo on request: <a href="#contact" data-close>contact me</a>.</p>';
@@ -365,7 +366,7 @@
   renderToolLinks();
   $$("[data-count=projects]").forEach(function (el) { el.textContent = LIST.length; });
   $$("[data-count=built]").forEach(function (el) { el.textContent = REAL.length; });
-  $$("[data-count=planned]").forEach(function (el) { el.textContent = PLANNED.length; });
+  $$("[data-count=offers]").forEach(function (el) { el.textContent = OFFERS.length; });
   tickClock();
   setInterval(tickClock, 30000);
   var yearEl = $("#year");
